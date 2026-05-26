@@ -10,7 +10,10 @@
 <body>
     {% if session.get('role') %}
     <nav class="navbar">
-        <div class="nav-brand">PaketAsrama</div>
+        <div class="nav-brand">
+            <span class="brand-mark">PA</span>
+            <span>PaketAsrama</span>
+        </div>
         <div class="nav-right">
             <button class="icon-btn" type="button" onclick="toggleTheme()" title="Mode gelap">Gelap</button>
             <select class="lang-select" onchange="setLanguage(this.value)" aria-label="Bahasa">
@@ -23,6 +26,10 @@
     </nav>
     {% else %}
     <div class="public-controls">
+        <div class="public-brand">
+            <span class="brand-mark">PA</span>
+            <span>PaketAsrama</span>
+        </div>
         <button class="icon-btn" type="button" onclick="toggleTheme()" title="Mode gelap">Gelap</button>
         <select class="lang-select" onchange="setLanguage(this.value)" aria-label="Bahasa">
             <option value="id">ID</option>

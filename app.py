@@ -6,14 +6,17 @@ import os
 import re
 import secrets
 import sqlite3
+import tempfile
 import uuid
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IS_VERCEL = bool(os.getenv('VERCEL') or os.getenv('AWS_LAMBDA_FUNCTION_NAME'))
 
 
 def load_env_file(path='.env'):
@@ -40,10 +43,22 @@ WHATSAPP_API_TOKEN = os.getenv('WHATSAPP_API_TOKEN', '')
 TRACKING_API_URL = os.getenv('TRACKING_API_URL', '')
 TRACKING_API_TOKEN = os.getenv('TRACKING_API_TOKEN', '')
 AI_AUTO_REPLY_LIMIT = int(os.getenv('AI_AUTO_REPLY_LIMIT', '5'))
-APP_TZ = ZoneInfo('Asia/Jakarta')
-UPLOAD_FOLDER = os.path.join('static', 'uploads', 'paket')
+try:
+    APP_TZ = ZoneInfo('Asia/Jakarta')
+except ZoneInfoNotFoundError:
+    APP_TZ = timezone(timedelta(hours=7), name='WIB')
+
+UPLOAD_FOLDER = (
+    os.path.join(tempfile.gettempdir(), 'paket_asrama_uploads')
+    if IS_VERCEL
+    else os.path.join(BASE_DIR, 'static', 'uploads', 'paket')
+)
 ALLOWED_IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
-DB_PATH = 'database.db'
+DB_PATH = (
+    os.path.join(tempfile.gettempdir(), 'paket_asrama.db')
+    if IS_VERCEL
+    else os.path.join(BASE_DIR, 'database.db')
+)
 LAST_MAINTENANCE_AT = None
 # ======================================================
 
@@ -217,6 +232,8 @@ def save_uploaded_photo(file_storage):
     final_name = f"{uuid.uuid4().hex}.{ext}"
     target = os.path.join(UPLOAD_FOLDER, final_name)
     file_storage.save(target)
+    if IS_VERCEL:
+        return target
     return f"uploads/paket/{final_name}"
 
 
@@ -1084,6 +1101,8 @@ def telegram_webhook():
     return jsonify({'ok': True})
 
 
+init_db()
+
+
 if __name__ == '__main__':
-    init_db()
     app.run(debug=True, host='0.0.0.0', port=5000)

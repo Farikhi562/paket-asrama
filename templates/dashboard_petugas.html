@@ -6,15 +6,25 @@
 {% set done_count = paket_list | selectattr('status', 'equalto', 'sudah_diambil') | list | length %}
 
 <div class="dashboard dashboard-wide">
-    <div class="dashboard-header split-header">
+    <div class="dashboard-header split-header dashboard-hero">
         <div>
             <p class="eyebrow">Pos Paket Asrama</p>
             <h1>Dashboard Petugas</h1>
             <p>Jam operasional pos 06.00-17.00 WIB.</p>
         </div>
-        <div class="shift-pill">
-            <span>Petugas aktif</span>
-            <strong>{{ session.get('nama') }}</strong>
+        <div class="hero-status-grid">
+            <div class="status-tile">
+                <span>Petugas</span>
+                <strong>{{ session.get('nama') }}</strong>
+            </div>
+            <div class="status-tile">
+                <span>Masuk Hari Ini</span>
+                <strong>{{ daily_summary['paket_masuk'] }}</strong>
+            </div>
+            <div class="status-tile">
+                <span>Keluar Hari Ini</span>
+                <strong>{{ daily_summary['paket_keluar'] }}</strong>
+            </div>
         </div>
     </div>
 
@@ -23,6 +33,13 @@
     {% else %}
     <div class="alert alert-warning">Di luar jam operasional 06.00-17.00 WIB. Input paket masuk dikunci.</div>
     {% endif %}
+
+    <div class="quick-actions-strip">
+        <a href="#input-paket" class="quick-action">Input Paket</a>
+        <a href="#daftar-paket" class="quick-action">Daftar Paket</a>
+        <a href="#broadcast" class="quick-action">Broadcast</a>
+        <a href="#akun" class="quick-action">Akun</a>
+    </div>
 
     <div class="stats-grid stats-grid-4">
         <div class="stat-card stat-warning">
@@ -56,7 +73,7 @@
     </div>
 
     <div class="dashboard-grid">
-        <section class="card action-card">
+        <section class="card action-card feature-card" id="input-paket">
             <div class="section-title">
                 <h2>Input Paket Masuk</h2>
                 <span class="mini-badge">Foto, resi, dan notifikasi</span>
@@ -127,7 +144,7 @@
         </section>
     </div>
 
-    <section class="card">
+    <section class="card list-card" id="daftar-paket">
         <div class="section-title section-title-wrap">
             <div>
                 <h2>Daftar Paket Terbaru</h2>
@@ -210,7 +227,7 @@
             </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="broadcast">
             <div class="section-title">
                 <h2>Broadcast Telegram</h2>
                 <span class="mini-badge">Ke semua warga</span>
@@ -229,7 +246,7 @@
     </div>
 
     <div class="dashboard-grid">
-        <section class="card">
+        <section class="card" id="akun">
             <div class="section-title">
                 <h2>Tambah Akun Warga</h2>
                 <span class="mini-badge">Dashboard petugas</span>

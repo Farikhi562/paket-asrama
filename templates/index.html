@@ -2,27 +2,52 @@
 {% block title %}Login - PaketAsrama{% endblock %}
 
 {% block content %}
-<div class="login-page">
-    <div class="login-hero">
-        <div class="hero-icon">PA</div>
-        <h1>PaketAsrama</h1>
-        <p>Sistem notifikasi dan pencatatan paket asrama.</p>
-    </div>
+<div class="login-shell">
+    <section class="login-visual">
+        <div class="visual-window">
+            <div class="visual-header">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="package-scene" aria-hidden="true">
+                <div class="shelf shelf-top"></div>
+                <div class="box box-large"><span></span></div>
+                <div class="box box-small"><span></span></div>
+                <div class="box box-flat"><span></span></div>
+                <div class="scan-line"></div>
+            </div>
+            <div class="visual-ticket">
+                <strong>24 jam</strong>
+                <span>pengingat otomatis</span>
+            </div>
+        </div>
+        <div class="login-copy">
+            <p class="eyebrow">Pos Paket Asrama</p>
+            <h1>PaketAsrama</h1>
+            <p>Dashboard ringkas untuk paket masuk, paket keluar, pengingat warga, dan serah terima shift.</p>
+        </div>
+    </section>
 
-    {% if error %}
-    <div class="alert alert-error">{{ error }}</div>
-    {% endif %}
-    {% if success %}
-    <div class="alert alert-success">{{ success }}</div>
-    {% endif %}
+    <section class="login-panel">
+        <div class="login-hero">
+            <div class="hero-icon">PA</div>
+            <h1>Masuk Akun</h1>
+            <p>Pilih akses warga atau petugas pos.</p>
+        </div>
 
-    <div class="login-tabs">
-        <button class="tab-btn active" type="button" onclick="switchTab('warga', this)">Warga</button>
-        <button class="tab-btn" type="button" onclick="switchTab('petugas', this)">Petugas Pos</button>
-    </div>
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+        {% if success %}
+        <div class="alert alert-success">{{ success }}</div>
+        {% endif %}
 
-    <div id="tab-warga" class="tab-content active">
-        <div class="card">
+        <div class="login-tabs">
+            <button class="tab-btn active" type="button" onclick="switchTab('warga', this)">Warga</button>
+            <button class="tab-btn" type="button" onclick="switchTab('petugas', this)">Petugas Pos</button>
+        </div>
+
+        <div id="tab-warga" class="tab-content active">
+            <div class="card auth-card">
             <h2>Login Warga</h2>
             <p class="subtitle">Masukkan nomor HP yang sudah terdaftar.</p>
             <form method="POST" action="{{ url_for('login') }}">
@@ -45,10 +70,10 @@
                 Belum terdaftar? <a href="{{ url_for('daftar') }}">Daftar di sini</a>
             </div>
         </div>
-    </div>
+        </div>
 
-    <div id="tab-petugas" class="tab-content">
-        <div class="card">
+        <div id="tab-petugas" class="tab-content">
+            <div class="card auth-card">
             <h2>Login Petugas</h2>
             <p class="subtitle">Gunakan akun petugas sesuai jadwal jaga.</p>
             <form method="POST" action="{{ url_for('login') }}">
@@ -67,7 +92,9 @@
                 Akun awal: 08000000000 / admin123
             </div>
         </div>
-    </div>
+        </div>
+    </section>
+</div>
 </div>
 
 <script>

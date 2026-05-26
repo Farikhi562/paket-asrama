@@ -3,15 +3,21 @@
 
 {% block content %}
 <div class="dashboard">
-    <div class="dashboard-header split-header">
+    <div class="dashboard-header split-header dashboard-hero resident-hero">
         <div>
             <p class="eyebrow">Dashboard Warga</p>
             <h1>Halo, {{ warga['nama'] }}</h1>
             <p>{{ warga['blok'] }} - Kamar {{ warga['nomor_kamar'] }}. Pos buka 06.00-17.00 WIB.</p>
         </div>
-        <div class="shift-pill">
-            <span>Status Telegram</span>
-            <strong>{% if warga['telegram_chat_id'] %}Terhubung{% else %}Belum Terhubung{% endif %}</strong>
+        <div class="hero-status-grid hero-status-grid-small">
+            <div class="status-tile">
+                <span>Kamar</span>
+                <strong>{{ warga['blok'] }} {{ warga['nomor_kamar'] }}</strong>
+            </div>
+            <div class="status-tile">
+                <span>Telegram</span>
+                <strong>{% if warga['telegram_chat_id'] %}Terhubung{% else %}Belum{% endif %}</strong>
+            </div>
         </div>
     </div>
 
