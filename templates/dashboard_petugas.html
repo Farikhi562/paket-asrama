@@ -1,0 +1,493 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard Petugas - PaketAsrama{% endblock %}
+
+{% block content %}
+{% set pending_count = paket_list | selectattr('status', 'equalto', 'belum_diambil') | list | length %}
+{% set done_count = paket_list | selectattr('status', 'equalto', 'sudah_diambil') | list | length %}
+
+<div class="dashboard dashboard-wide">
+    <div class="dashboard-header split-header">
+        <div>
+            <p class="eyebrow">Pos Paket Asrama</p>
+            <h1>Dashboard Petugas</h1>
+            <p>Jam operasional pos 06.00-17.00 WIB.</p>
+        </div>
+        <div class="shift-pill">
+            <span>Petugas aktif</span>
+            <strong>{{ session.get('nama') }}</strong>
+        </div>
+    </div>
+
+    {% if operational_open %}
+    <div class="alert alert-success">Pos sedang dalam jam operasional. Input paket aktif.</div>
+    {% else %}
+    <div class="alert alert-warning">Di luar jam operasional 06.00-17.00 WIB. Input paket masuk dikunci.</div>
+    {% endif %}
+
+    <div class="stats-grid stats-grid-4">
+        <div class="stat-card stat-warning">
+            <div class="stat-icon">PK</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ pending_count }}</div>
+                <div class="stat-label">Belum Diambil</div>
+            </div>
+        </div>
+        <div class="stat-card stat-success">
+            <div class="stat-icon">OK</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ done_count }}</div>
+                <div class="stat-label">Sudah Diambil</div>
+            </div>
+        </div>
+        <div class="stat-card stat-primary">
+            <div class="stat-icon">WG</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ warga_list | length }}</div>
+                <div class="stat-label">Warga Aktif</div>
+            </div>
+        </div>
+        <div class="stat-card stat-neutral">
+            <div class="stat-icon">RT</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ avg_rating or '-' }}</div>
+                <div class="stat-label">{{ rating_count }} Rating</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <section class="card action-card">
+            <div class="section-title">
+                <h2>Input Paket Masuk</h2>
+                <span class="mini-badge">Foto, resi, dan notifikasi</span>
+            </div>
+            <div class="form-group">
+                <label for="foto-label">Scan Label Paket</label>
+                <input type="file" id="foto-label" accept="image/*">
+                <textarea id="label-text" rows="2" placeholder="Opsional: ketik teks yang terbaca dari label jika OCR belum dikonfigurasi"></textarea>
+                <button class="btn btn-secondary btn-full mt-8" onclick="scanLabel()">Baca Label & Cari Warga Mirip</button>
+                <div id="scan-results" class="search-results"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="search-warga">Cari Warga</label>
+                <input type="search" id="search-warga" placeholder="Nama, blok, kamar, atau nomor HP" oninput="cariWarga(this.value)">
+                <div id="search-results" class="search-results"></div>
+                <input type="hidden" id="selected-warga-id">
+                <div id="selected-warga-display" class="selected-warga"></div>
+            </div>
+            <div class="inline-form inline-form-2">
+                <div class="form-group">
+                    <label for="resi-paket">Nomor Resi</label>
+                    <input type="text" id="resi-paket" placeholder="Opsional">
+                </div>
+                <div class="form-group">
+                    <label for="kurir-paket">Kurir</label>
+                    <input type="text" id="kurir-paket" placeholder="JNE, J&T, SiCepat...">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="foto-paket">Foto Paket</label>
+                <input type="file" id="foto-paket" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label for="keterangan-paket">Keterangan Paket</label>
+                <input type="text" id="keterangan-paket" placeholder="Contoh: paket besar, makanan, COD lunas">
+            </div>
+            <button class="btn btn-primary btn-full" onclick="inputPaket()">Catat Paket & Kirim Notifikasi</button>
+            <div id="input-msg"></div>
+        </section>
+
+        <section class="card">
+            <div class="section-title">
+                <h2>Rekap & Catatan Shift</h2>
+                <span class="mini-badge">Untuk petugas berikutnya</span>
+            </div>
+            <div class="summary-box">
+                <strong>Rekap hari ini</strong>
+                <p>{{ daily_summary['isi'] }}</p>
+            </div>
+            <div class="form-group">
+                <label for="catatan-shift">Catatan Shift</label>
+                <textarea id="catatan-shift" rows="4" placeholder="Contoh: paket atas nama Andi sudah dihubungi, tunggu diambil malam ini."></textarea>
+            </div>
+            <button class="btn btn-secondary btn-full" onclick="simpanCatatanShift()">Simpan Catatan</button>
+            <div id="shift-msg"></div>
+
+            <div class="note-list">
+                {% for note in shift_notes %}
+                <div class="note-item">
+                    <p>{{ note['isi'] }}</p>
+                    <span>{{ note['petugas_nama'] }} - {{ note['created_at'][:16] }}</span>
+                </div>
+                {% else %}
+                <div class="empty-inline">Belum ada catatan shift.</div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="section-title section-title-wrap">
+            <div>
+                <h2>Daftar Paket Terbaru</h2>
+                <p class="subtitle no-margin">Filter riwayat paket berdasarkan status, kata kunci, dan tanggal.</p>
+            </div>
+            <div class="toolbar toolbar-wide">
+                <input type="search" id="paket-search" placeholder="Cari nama, kamar, petugas..." oninput="filterPaket()">
+                <input type="date" id="filter-mulai" onchange="filterPaket()">
+                <input type="date" id="filter-selesai" onchange="filterPaket()">
+                <a class="btn btn-secondary btn-sm" id="export-link" href="{{ url_for('export_paket') }}">Export Excel</a>
+                <div class="filter-tabs compact-tabs">
+                    <button class="tab-btn active" data-filter="semua" onclick="setStatusFilter('semua', this)">Semua</button>
+                    <button class="tab-btn" data-filter="belum_diambil" onclick="setStatusFilter('belum_diambil', this)">Belum</button>
+                    <button class="tab-btn" data-filter="sudah_diambil" onclick="setStatusFilter('sudah_diambil', this)">Selesai</button>
+                </div>
+            </div>
+        </div>
+
+        {% if paket_list %}
+        <div class="paket-list" id="paket-list">
+            {% for paket in paket_list %}
+            <div class="paket-item {% if paket['status'] == 'belum_diambil' %}paket-pending{% else %}paket-done{% endif %}"
+                 data-status="{{ paket['status'] }}"
+                 data-date="{{ paket['waktu_masuk'][:10] }}"
+                 data-search="{{ paket['nama'] }} {{ paket['blok'] }} {{ paket['nomor_kamar'] }} {{ paket['keterangan'] or '' }} {{ paket['petugas_nama'] or '' }} {{ paket['resi'] or '' }} {{ paket['kurir'] or '' }}">
+                {% if paket['foto_path'] %}
+                <img class="paket-photo" src="{{ url_for('static', filename=paket['foto_path']) }}" alt="Foto paket">
+                {% endif %}
+                <div class="paket-info">
+                    <div class="paket-row">
+                        <strong class="paket-nama">{{ paket['nama'] }}</strong>
+                        <span class="paket-status-badge">
+                            {% if paket['status'] == 'belum_diambil' %}Belum Diambil{% else %}Sudah Diambil{% endif %}
+                        </span>
+                    </div>
+                    <div class="paket-detail">
+                        <span>{{ paket['blok'] }} - Kamar {{ paket['nomor_kamar'] }}</span>
+                        <span>Masuk: {{ paket['waktu_masuk'][:16] }}</span>
+                        <span>Dicatat: {{ paket['petugas_nama'] or 'Petugas lama' }}</span>
+                        {% if paket['resi'] %}<span>Resi: {{ paket['kurir'] or '-' }} {{ paket['resi'] }}</span>{% endif %}
+                        {% if paket['tracking_status'] %}<span>Tracking: {{ paket['tracking_status'] }}</span>{% endif %}
+                        {% if paket['keterangan'] %}<span>Catatan: {{ paket['keterangan'] }}</span>{% endif %}
+                        {% if paket['waktu_diambil'] %}
+                        <span>Diambil: {{ paket['waktu_diambil'][:16] }}{% if paket['diambil_oleh_nama'] %} oleh {{ paket['diambil_oleh_nama'] }}{% endif %}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if paket['status'] == 'belum_diambil' %}
+                <div class="item-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="kirimPengingat({{ paket['id'] }}, this)">Ingatkan</button>
+                    <button class="btn btn-success btn-sm" onclick="petugasKonfirmasiAmbil({{ paket['id'] }}, this)">Konfirmasi Ambil</button>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">Kosong</div>
+            <p>Belum ada paket yang dicatat.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <div class="dashboard-grid">
+        <section class="card">
+            <div class="section-title">
+                <h2>Catatan Warga</h2>
+                <span class="mini-badge">Pesan titipan</span>
+            </div>
+            <div class="note-list">
+                {% for note in catatan_warga %}
+                <div class="note-item">
+                    <p>{{ note['isi'] }}</p>
+                    <span>{{ note['nama'] }} - {{ note['blok'] }} Kamar {{ note['nomor_kamar'] }} - {{ note['created_at'][:16] }}</span>
+                </div>
+                {% else %}
+                <div class="empty-inline">Belum ada catatan warga.</div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-title">
+                <h2>Broadcast Telegram</h2>
+                <span class="mini-badge">Ke semua warga</span>
+            </div>
+            <div class="form-group">
+                <label for="broadcast-judul">Judul</label>
+                <input type="text" id="broadcast-judul" placeholder="Contoh: Pos tutup lebih awal">
+            </div>
+            <div class="form-group">
+                <label for="broadcast-isi">Isi Pengumuman</label>
+                <textarea id="broadcast-isi" rows="3" placeholder="Tulis pengumuman untuk semua warga yang sudah terhubung Telegram."></textarea>
+            </div>
+            <button class="btn btn-primary btn-full" onclick="broadcastTelegram()">Kirim Broadcast</button>
+            <div id="broadcast-msg"></div>
+        </section>
+    </div>
+
+    <div class="dashboard-grid">
+        <section class="card">
+            <div class="section-title">
+                <h2>Tambah Akun Warga</h2>
+                <span class="mini-badge">Dashboard petugas</span>
+            </div>
+            <div class="inline-form inline-form-2">
+                <div class="form-group">
+                    <label for="warga-nama">Nama</label>
+                    <input type="text" id="warga-nama" placeholder="Nama lengkap">
+                </div>
+                <div class="form-group">
+                    <label for="warga-hp">Nomor HP</label>
+                    <input type="tel" id="warga-hp" placeholder="08xxxxxxxxxx">
+                </div>
+                <div class="form-group">
+                    <label for="warga-blok">Blok</label>
+                    <input type="text" id="warga-blok" placeholder="Blok A">
+                </div>
+                <div class="form-group">
+                    <label for="warga-kamar">Kamar</label>
+                    <input type="text" id="warga-kamar" placeholder="201">
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="tambahWarga()">Tambah Warga</button>
+            <div id="warga-msg"></div>
+            <div class="mini-table">
+                {% for warga in warga_list[:10] %}
+                <div class="mini-row">
+                    <span>{{ warga['nama'] }} - {{ warga['blok'] }} {{ warga['nomor_kamar'] }}</span>
+                    <button class="btn btn-sm btn-danger" onclick="hapusWarga({{ warga['id'] }}, this)">Hapus</button>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-title">
+                <h2>Akun Petugas</h2>
+                <span class="mini-badge">Password & akun jaga</span>
+            </div>
+            <div class="inline-form inline-form-2">
+                <div class="form-group">
+                    <label for="password-lama">Password Lama</label>
+                    <input type="password" id="password-lama" placeholder="Password sekarang">
+                </div>
+                <div class="form-group">
+                    <label for="password-baru">Password Baru</label>
+                    <input type="password" id="password-baru" placeholder="Minimal 6 karakter">
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="gantiPassword()">Ganti Password</button>
+            <div id="password-msg"></div>
+            <hr class="soft-line">
+            <div class="inline-form inline-form-2">
+                <div class="form-group">
+                    <label for="petugas-nama">Nama Petugas</label>
+                    <input type="text" id="petugas-nama" placeholder="Nama lengkap">
+                </div>
+                <div class="form-group">
+                    <label for="petugas-hp">Nomor HP</label>
+                    <input type="tel" id="petugas-hp" placeholder="08xxxxxxxxxx">
+                </div>
+                <div class="form-group">
+                    <label for="petugas-password">Password</label>
+                    <input type="password" id="petugas-password" placeholder="Minimal 6 karakter">
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="tambahPetugas()">Tambah Petugas</button>
+            <div id="petugas-msg"></div>
+        </section>
+    </div>
+</div>
+
+<script>
+let searchTimeout;
+let statusFilter = 'semua';
+
+function escapeHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[char]));
+}
+
+function renderMessage(target, data) {
+    target.innerHTML = `<div class="alert ${data.success ? 'alert-success' : 'alert-error'}">${escapeHtml(data.message || data.error)}</div>`;
+}
+
+async function cariWarga(query) {
+    clearTimeout(searchTimeout);
+    const results = document.getElementById('search-results');
+    if (query.length < 2) {
+        results.innerHTML = '';
+        return;
+    }
+
+    searchTimeout = setTimeout(async () => {
+        const res = await fetch(`/petugas/cari-warga?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        results.innerHTML = data.map(w => wargaButton(w)).join('') || '<div class="search-item muted">Warga tidak ditemukan</div>';
+    }, 250);
+}
+
+function wargaButton(w) {
+    return `
+        <button type="button" class="search-item" data-id="${w.id}" data-nama="${escapeHtml(w.nama)}" data-blok="${escapeHtml(w.blok)}" data-kamar="${escapeHtml(w.nomor_kamar)}" onclick="pilihWargaFromButton(this)">
+            <span><strong>${escapeHtml(w.nama)}</strong><small>${escapeHtml(w.blok)} Kamar ${escapeHtml(w.nomor_kamar)}</small></span>
+            <span class="hp-text">${escapeHtml(w.no_hp || '')}</span>
+        </button>
+    `;
+}
+
+async function scanLabel() {
+    const formData = new FormData();
+    const file = document.getElementById('foto-label').files[0];
+    const text = document.getElementById('label-text').value;
+    if (file) formData.append('foto_label', file);
+    formData.append('label_text', text);
+    const results = document.getElementById('scan-results');
+    const res = await fetch('/petugas/scan-label', {method: 'POST', body: formData});
+    const data = await res.json();
+    if (!data.success) {
+        results.innerHTML = `<div class="search-item muted">${escapeHtml(data.error)}</div>`;
+        return;
+    }
+    results.innerHTML = data.candidates.map(w => wargaButton(w)).join('') || '<div class="search-item muted">Tidak ada kandidat kuat.</div>';
+}
+
+function pilihWargaFromButton(button) {
+    pilihWarga(button.dataset.id, button.dataset.nama, button.dataset.blok, button.dataset.kamar);
+}
+
+function pilihWarga(id, nama, blok, kamar) {
+    document.getElementById('selected-warga-id').value = id;
+    document.getElementById('selected-warga-display').innerHTML =
+        `<div class="alert alert-success">Dipilih: <strong>${escapeHtml(nama)}</strong> - ${escapeHtml(blok)} Kamar ${escapeHtml(kamar)}</div>`;
+    document.getElementById('search-results').innerHTML = '';
+    document.getElementById('scan-results').innerHTML = '';
+    document.getElementById('search-warga').value = '';
+}
+
+async function inputPaket() {
+    const wargaId = document.getElementById('selected-warga-id').value;
+    const msg = document.getElementById('input-msg');
+    if (!wargaId) {
+        msg.innerHTML = '<div class="alert alert-error">Pilih warga terlebih dahulu.</div>';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('warga_id', wargaId);
+    formData.append('keterangan', document.getElementById('keterangan-paket').value);
+    formData.append('resi', document.getElementById('resi-paket').value);
+    formData.append('kurir', document.getElementById('kurir-paket').value);
+    const foto = document.getElementById('foto-paket').files[0];
+    if (foto) formData.append('foto_paket', foto);
+
+    const res = await fetch('/petugas/input-paket', {method: 'POST', body: formData});
+    const data = await res.json();
+    renderMessage(msg, data);
+    if (data.success) setTimeout(() => location.reload(), 900);
+}
+
+function setStatusFilter(status, btn) {
+    statusFilter = status;
+    document.querySelectorAll('.compact-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterPaket();
+}
+
+function filterPaket() {
+    const query = document.getElementById('paket-search').value.toLowerCase();
+    const mulai = document.getElementById('filter-mulai').value;
+    const selesai = document.getElementById('filter-selesai').value;
+    const exportLink = document.getElementById('export-link');
+    exportLink.href = `/petugas/export-paket?mulai=${encodeURIComponent(mulai)}&selesai=${encodeURIComponent(selesai)}`;
+    document.querySelectorAll('.paket-item').forEach(item => {
+        const statusMatch = statusFilter === 'semua' || item.dataset.status === statusFilter;
+        const searchMatch = item.dataset.search.toLowerCase().includes(query);
+        const startMatch = !mulai || item.dataset.date >= mulai;
+        const endMatch = !selesai || item.dataset.date <= selesai;
+        item.style.display = statusMatch && searchMatch && startMatch && endMatch ? 'flex' : 'none';
+    });
+}
+
+async function petugasKonfirmasiAmbil(paketId, btn) {
+    const res = await fetch(`/petugas/konfirmasi/${paketId}`, {method: 'POST'});
+    const data = await res.json();
+    if (data.success) {
+        btn.disabled = true;
+        btn.textContent = 'Tersimpan';
+        setTimeout(() => location.reload(), 700);
+    }
+}
+
+async function kirimPengingat(paketId, btn) {
+    const res = await fetch(`/petugas/kirim-pengingat/${paketId}`, {method: 'POST'});
+    const data = await res.json();
+    btn.textContent = data.success ? 'Diproses' : 'Gagal';
+    btn.disabled = true;
+}
+
+async function postForm(url, fields, targetId, reload = true) {
+    const body = new URLSearchParams(fields);
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body
+    });
+    const data = await res.json();
+    renderMessage(document.getElementById(targetId), data);
+    if (data.success && reload) setTimeout(() => location.reload(), 900);
+}
+
+function simpanCatatanShift() {
+    postForm('/petugas/catatan-shift', {isi: document.getElementById('catatan-shift').value}, 'shift-msg');
+}
+
+function tambahPetugas() {
+    postForm('/petugas/tambah-petugas', {
+        nama: document.getElementById('petugas-nama').value,
+        no_hp: document.getElementById('petugas-hp').value,
+        password: document.getElementById('petugas-password').value
+    }, 'petugas-msg');
+}
+
+function gantiPassword() {
+    postForm('/petugas/ganti-password', {
+        password_lama: document.getElementById('password-lama').value,
+        password_baru: document.getElementById('password-baru').value
+    }, 'password-msg', false);
+}
+
+function tambahWarga() {
+    postForm('/petugas/tambah-warga', {
+        nama: document.getElementById('warga-nama').value,
+        no_hp: document.getElementById('warga-hp').value,
+        blok: document.getElementById('warga-blok').value,
+        nomor_kamar: document.getElementById('warga-kamar').value
+    }, 'warga-msg');
+}
+
+async function hapusWarga(id, btn) {
+    if (!confirm('Nonaktifkan akun warga ini?')) return;
+    const res = await fetch(`/petugas/hapus-warga/${id}`, {method: 'POST'});
+    const data = await res.json();
+    btn.textContent = data.success ? 'Terhapus' : 'Gagal';
+    if (data.success) setTimeout(() => location.reload(), 700);
+    else alert(data.error);
+}
+
+function broadcastTelegram() {
+    postForm('/petugas/broadcast', {
+        judul: document.getElementById('broadcast-judul').value,
+        isi: document.getElementById('broadcast-isi').value
+    }, 'broadcast-msg', false);
+}
+</script>
+{% endblock %}

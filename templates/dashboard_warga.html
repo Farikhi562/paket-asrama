@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard Warga - PaketAsrama{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header split-header">
+        <div>
+            <p class="eyebrow">Dashboard Warga</p>
+            <h1>Halo, {{ warga['nama'] }}</h1>
+            <p>{{ warga['blok'] }} - Kamar {{ warga['nomor_kamar'] }}. Pos buka 06.00-17.00 WIB.</p>
+        </div>
+        <div class="shift-pill">
+            <span>Status Telegram</span>
+            <strong>{% if warga['telegram_chat_id'] %}Terhubung{% else %}Belum Terhubung{% endif %}</strong>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card stat-warning">
+            <div class="stat-icon">PK</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ paket_list | selectattr('status', 'equalto', 'belum_diambil') | list | length }}</div>
+                <div class="stat-label">Paket Menunggu</div>
+            </div>
+        </div>
+        <div class="stat-card stat-success">
+            <div class="stat-icon">OK</div>
+            <div class="stat-info">
+                <div class="stat-number">{{ paket_list | selectattr('status', 'equalto', 'sudah_diambil') | list | length }}</div>
+                <div class="stat-label">Sudah Diambil</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <section class="card">
+            <div class="section-title">
+                <h2>Notifikasi Telegram</h2>
+                <span class="mini-badge">Opsional</span>
+            </div>
+            {% if warga['telegram_chat_id'] %}
+            <div class="alert alert-success">Telegram sudah terhubung. Chat ID: {{ warga['telegram_chat_id'] }}</div>
+            {% else %}
+            <div class="alert alert-warning">Telegram belum terhubung. Simpan Chat ID agar paket masuk langsung diberi notifikasi.</div>
+            {% endif %}
+            <div class="telegram-steps">
+                <p>1. Buka bot Telegram asrama dan kirim <code>/start</code>.</p>
+                <p>2. Bot akan membalas Chat ID kamu.</p>
+                <p>3. Simpan Chat ID di bawah ini.</p>
+            </div>
+            <div class="form-group">
+                <label for="chat-id-input">Chat ID Telegram</label>
+                <input type="text" id="chat-id-input" placeholder="Masukkan Chat ID Telegram" value="{{ warga['telegram_chat_id'] or '' }}">
+            </div>
+            <button class="btn btn-primary" onclick="simpanTelegram()">Simpan Chat ID</button>
+            <div id="telegram-msg"></div>
+        </section>
+
+        <section class="card">
+            <div class="section-title">
+                <h2>Lacak Resi</h2>
+                <span class="mini-badge">Cek otomatis</span>
+            </div>
+            <div class="inline-form inline-form-2">
+                <div class="form-group">
+                    <label for="resi-warga">Nomor Resi</label>
+                    <input type="text" id="resi-warga" placeholder="Masukkan nomor resi">
+                </div>
+                <div class="form-group">
+                    <label for="kurir-warga">Kurir</label>
+                    <input type="text" id="kurir-warga" placeholder="JNE, J&T, SiCepat...">
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="lacakResi()">Cek Resi</button>
+            <div id="resi-msg"></div>
+        </section>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <h2>Catatan untuk Petugas</h2>
+            <span class="mini-badge">Titip pesan</span>
+        </div>
+        <div class="form-group">
+            <label for="catatan-warga">Pesan</label>
+            <textarea id="catatan-warga" rows="3" placeholder='Contoh: "tolong simpankan dulu, saya ambil malam."'></textarea>
+        </div>
+        <button class="btn btn-secondary" onclick="kirimCatatanWarga()">Kirim Catatan</button>
+        <div id="catatan-msg"></div>
+        <div class="note-list">
+            {% for note in catatan_list %}
+            <div class="note-item">
+                <p>{{ note['isi'] }}</p>
+                <span>{{ note['created_at'][:16] }}</span>
+            </div>
+            {% else %}
+            <div class="empty-inline">Belum ada catatan yang dikirim.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title section-title-wrap">
+            <div>
+                <h2>Riwayat Paket</h2>
+                <p class="subtitle no-margin">{{ paket_list | length }} paket terakhir</p>
+            </div>
+            <div class="toolbar toolbar-small">
+                <input type="date" id="filter-mulai" onchange="filterPaketWarga()">
+                <input type="date" id="filter-selesai" onchange="filterPaketWarga()">
+            </div>
+        </div>
+        {% if paket_list %}
+        <div class="paket-list">
+            {% for paket in paket_list %}
+            <div class="paket-item {% if paket['status'] == 'belum_diambil' %}paket-pending{% else %}paket-done{% endif %}" data-date="{{ paket['waktu_masuk'][:10] }}">
+                {% if paket['foto_path'] %}
+                <img class="paket-photo" src="{{ url_for('static', filename=paket['foto_path']) }}" alt="Foto paket">
+                {% endif %}
+                <div class="paket-info">
+                    <div class="paket-row">
+                        <strong class="paket-nama">Paket #{{ paket['id'] }}</strong>
+                        <span class="paket-status-badge">
+                            {% if paket['status'] == 'belum_diambil' %}Belum Diambil{% else %}Sudah Diambil{% endif %}
+                        </span>
+                    </div>
+                    <div class="paket-detail">
+                        <span>Masuk: {{ paket['waktu_masuk'][:16] }}</span>
+                        {% if paket['keterangan'] %}<span>Catatan: {{ paket['keterangan'] }}</span>{% endif %}
+                        {% if paket['resi'] %}<span>Resi: {{ paket['kurir'] or '-' }} {{ paket['resi'] }}</span>{% endif %}
+                        {% if paket['tracking_status'] %}<span>Tracking: {{ paket['tracking_status'] }}</span>{% endif %}
+                        {% if paket['waktu_diambil'] %}<span>Diambil: {{ paket['waktu_diambil'][:16] }}</span>{% endif %}
+                    </div>
+                    {% if paket['status'] == 'sudah_diambil' %}
+                    <div class="rating-box">
+                        {% if paket['rating_nilai'] %}
+                        <span>Rating kamu: {{ paket['rating_nilai'] }}/5{% if paket['rating_komentar'] %} - {{ paket['rating_komentar'] }}{% endif %}</span>
+                        {% else %}
+                        <select id="rating-{{ paket['id'] }}">
+                            <option value="5">5 - Sangat baik</option>
+                            <option value="4">4 - Baik</option>
+                            <option value="3">3 - Cukup</option>
+                            <option value="2">2 - Kurang</option>
+                            <option value="1">1 - Buruk</option>
+                        </select>
+                        <input type="text" id="komentar-{{ paket['id'] }}" placeholder="Komentar opsional">
+                        <button class="btn btn-secondary btn-sm" onclick="kirimRating({{ paket['id'] }}, this)">Kirim Rating</button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% if paket['status'] == 'belum_diambil' %}
+                <button class="btn btn-success btn-sm" onclick="konfirmasiAmbil({{ paket['id'] }}, this)">Sudah Diambil</button>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">Kosong</div>
+            <p>Belum ada paket yang tercatat.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function escapeHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[char]));
+}
+
+function renderMessage(target, data) {
+    target.innerHTML = `<div class="alert ${data.success ? 'alert-success' : 'alert-error'}">${escapeHtml(data.message || data.status || data.error)}</div>`;
+}
+
+async function simpanTelegram() {
+    const chatId = document.getElementById('chat-id-input').value;
+    const msg = document.getElementById('telegram-msg');
+    const res = await fetch('/warga/simpan-telegram', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `chat_id=${encodeURIComponent(chatId)}`
+    });
+    renderMessage(msg, await res.json());
+}
+
+async function konfirmasiAmbil(paketId, btn) {
+    const res = await fetch(`/warga/konfirmasi/${paketId}`, {method: 'POST'});
+    const data = await res.json();
+    if (data.success) {
+        btn.disabled = true;
+        btn.textContent = 'Tersimpan';
+        setTimeout(() => location.reload(), 700);
+    }
+}
+
+async function lacakResi() {
+    const msg = document.getElementById('resi-msg');
+    const res = await fetch('/warga/lacak-resi', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `resi=${encodeURIComponent(document.getElementById('resi-warga').value)}&kurir=${encodeURIComponent(document.getElementById('kurir-warga').value)}`
+    });
+    renderMessage(msg, await res.json());
+}
+
+async function kirimCatatanWarga() {
+    const msg = document.getElementById('catatan-msg');
+    const res = await fetch('/warga/catatan', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `isi=${encodeURIComponent(document.getElementById('catatan-warga').value)}`
+    });
+    const data = await res.json();
+    renderMessage(msg, data);
+    if (data.success) setTimeout(() => location.reload(), 700);
+}
+
+async function kirimRating(paketId, btn) {
+    const res = await fetch('/warga/rating', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `paket_id=${paketId}&rating=${encodeURIComponent(document.getElementById(`rating-${paketId}`).value)}&komentar=${encodeURIComponent(document.getElementById(`komentar-${paketId}`).value)}`
+    });
+    const data = await res.json();
+    btn.textContent = data.success ? 'Tersimpan' : 'Gagal';
+    if (data.success) setTimeout(() => location.reload(), 700);
+}
+
+function filterPaketWarga() {
+    const mulai = document.getElementById('filter-mulai').value;
+    const selesai = document.getElementById('filter-selesai').value;
+    document.querySelectorAll('.paket-item').forEach(item => {
+        const startMatch = !mulai || item.dataset.date >= mulai;
+        const endMatch = !selesai || item.dataset.date <= selesai;
+        item.style.display = startMatch && endMatch ? 'flex' : 'none';
+    });
+}
+</script>
+{% endblock %}

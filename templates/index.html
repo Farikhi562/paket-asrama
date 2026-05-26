@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Login - PaketAsrama{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="login-hero">
+        <div class="hero-icon">PA</div>
+        <h1>PaketAsrama</h1>
+        <p>Sistem notifikasi dan pencatatan paket asrama.</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+    <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <div class="login-tabs">
+        <button class="tab-btn active" type="button" onclick="switchTab('warga', this)">Warga</button>
+        <button class="tab-btn" type="button" onclick="switchTab('petugas', this)">Petugas Pos</button>
+    </div>
+
+    <div id="tab-warga" class="tab-content active">
+        <div class="card">
+            <h2>Login Warga</h2>
+            <p class="subtitle">Masukkan nomor HP yang sudah terdaftar.</p>
+            <form method="POST" action="{{ url_for('login') }}">
+                <input type="hidden" name="role" value="warga">
+                <div class="form-group">
+                    <label for="warga-no-hp">Nomor HP</label>
+                    <input id="warga-no-hp" type="tel" name="no_hp" placeholder="Contoh: 08123456789" value="{{ otp_no_hp or '' }}" required>
+                </div>
+                {% if otp_required %}
+                <div class="form-group">
+                    <label for="otp-code">OTP WhatsApp</label>
+                    <input id="otp-code" type="text" name="otp_code" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Verifikasi OTP</button>
+                {% else %}
+                <button type="submit" class="btn btn-primary btn-full">Kirim OTP WhatsApp</button>
+                {% endif %}
+            </form>
+            <div class="form-footer">
+                Belum terdaftar? <a href="{{ url_for('daftar') }}">Daftar di sini</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-petugas" class="tab-content">
+        <div class="card">
+            <h2>Login Petugas</h2>
+            <p class="subtitle">Gunakan akun petugas sesuai jadwal jaga.</p>
+            <form method="POST" action="{{ url_for('login') }}">
+                <input type="hidden" name="role" value="petugas">
+                <div class="form-group">
+                    <label for="petugas-no-hp">Nomor HP</label>
+                    <input id="petugas-no-hp" type="tel" name="no_hp" placeholder="Nomor HP petugas" required>
+                </div>
+                <div class="form-group">
+                    <label for="petugas-password-login">Password</label>
+                    <input id="petugas-password-login" type="password" name="password" placeholder="Password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Masuk</button>
+            </form>
+            <div class="form-footer">
+                Akun awal: 08000000000 / admin123
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function switchTab(role, button) {
+    document.querySelectorAll('.tab-btn').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    document.querySelector(`#tab-${role}`).classList.add('active');
+    button.classList.add('active');
+}
+</script>
+{% endblock %}

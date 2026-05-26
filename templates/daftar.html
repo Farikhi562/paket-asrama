@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Daftar - PaketAsrama{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="login-hero">
+        <div class="hero-icon">ID</div>
+        <h1>Daftar Warga</h1>
+        <p>Daftarkan data kamar agar notifikasi paket masuk tepat sasaran.</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+    <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <div class="card">
+        <form method="POST" action="{{ url_for('daftar') }}">
+            <div class="form-group">
+                <label for="nama">Nama Lengkap</label>
+                <input id="nama" type="text" name="nama" placeholder="Nama sesuai identitas" required>
+            </div>
+            <div class="form-group">
+                <label for="no_hp">Nomor HP Aktif</label>
+                <input id="no_hp" type="tel" name="no_hp" placeholder="Contoh: 08123456789" required>
+            </div>
+            <div class="form-group">
+                <label for="blok">Blok Asrama</label>
+                <select id="blok" name="blok" required>
+                    <option value="">Pilih blok</option>
+                    <option value="Blok A">Blok A</option>
+                    <option value="Blok B">Blok B</option>
+                    <option value="Blok C">Blok C</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="nomor_kamar">Nomor Kamar</label>
+                <input id="nomor_kamar" type="text" name="nomor_kamar" placeholder="Contoh: 201" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Daftar Sekarang</button>
+        </form>
+        <div class="form-footer">
+            Sudah punya akun? <a href="{{ url_for('index') }}">Login di sini</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
